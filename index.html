@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <!--
+      viewport 设置保证在手机上是“真实 iOS App”一样的宽度表现，
+      maximum-scale + user-scalable=no 可以禁止缩放，让体验更像原生应用。
+    -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#111827" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="穿搭管家" />
+    <title>智能穿搭管家 · 电子衣橱</title>
+    <link rel="manifest" href="manifest.json" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="app">
+      <!-- 顶部栏：标题 + 添加单品入口 -->
+      <header class="app-header">
+        <div class="app-title-wrapper">
+          <h1 class="app-title">智能穿搭管家</h1>
+          <p class="app-subtitle">Minimal · Data-Driven Wardrobe</p>
+        </div>
+        <button id="addItemBtn" class="btn primary-btn">＋ 添加单品</button>
+      </header>
+
+      <!-- 顶部工具栏：搜索 + 筛选胶囊，仅在“衣橱”页可见 -->
+      <section id="wardrobeToolbar" class="toolbar">
+        <div class="search-bar">
+          <span class="search-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <circle
+                cx="11"
+                cy="11"
+                r="6"
+                fill="none"
+                stroke="#999"
+                stroke-width="1.6"
+              />
+              <line
+                x1="15"
+                y1="15"
+                x2="20"
+                y2="20"
+                stroke="#999"
+                stroke-width="1.6"
+                stroke-linecap="round"
+              />
+            </svg>
+          </span>
+          <input
+            id="searchInput"
+            class="search-input"
+            type="search"
+            placeholder="搜索品牌 / 颜色 / 备注"
+          />
+        </div>
+
+        <div class="filter-chips">
+          <!-- 仅保留季节筛选 -->
+          <button class="chip chip--active" data-season="all">全部季节</button>
+          <button class="chip" data-season="spring">春</button>
+          <button class="chip" data-season="summer">夏</button>
+          <button class="chip" data-season="autumn">秋</button>
+          <button class="chip" data-season="winter">冬</button>
+        </div>
+      </section>
+
+      <!-- 主内容区域：五个 SPA 页面，底部导航切换 -->
+      <main class="app-main">
+        <!-- ========== 衣橱 ========== -->
+        <section id="page-wardrobe" class="page page--active" aria-label="衣橱">
+          <div id="wardrobeGrid" class="wardrobe-content" aria-live="polite">
+            <!-- 按类型分块：上装 / 下装 / 鞋履，每块内为 3 列 1:1 网格，由 JS 渲染。 -->
+          </div>
+        </section>
+
+        <!-- ========== 搭配 ========== -->
+        <section id="page-matching" class="page" aria-label="搭配">
+          <header class="page-header">
+            <h2 class="page-title">穿搭手册</h2>
+            <button id="addOutfitBtn" class="icon-btn" type="button">＋</button>
+          </header>
+          <p class="page-description">
+            从衣橱中勾选 1–4 件单品，生成属于你的「工作 / 休闲 / 约会」穿搭手册。
+          </p>
+          <section id="outfitList" class="outfit-list">
+            <!-- 穿搭卡片列表，由 JS 渲染 -->
+          </section>
+        </section>
+
+        <!-- ========== 日历 ========== -->
+        <section id="page-calendar" class="page" aria-label="日历">
+          <header class="page-header">
+            <h2 class="page-title">穿搭日历</h2>
+            <div class="calendar-nav">
+              <button id="prevMonthBtn" class="icon-btn" type="button">‹</button>
+              <span id="calendarMonthLabel" class="calendar-month-label">
+                2024 年 1 月
+              </span>
+              <button id="nextMonthBtn" class="icon-btn" type="button">›</button>
+            </div>
+          </header>
+          <section class="calendar-grid" aria-label="穿搭日历">
+            <!-- 日历格子由 JS 生成 -->
+          </section>
+        </section>
+
+        <!-- ========== 灵感（配色提取器） ========== -->
+        <section id="page-inspiration" class="page" aria-label="灵感">
+          <header class="page-header">
+            <h2 class="page-title">灵感笔记</h2>
+            <p class="page-description">
+              上传灵感图，自动提取主色并保存为「灵感卡片」（图 + 色卡 + 备注），搭配时随时参考。
+            </p>
+          </header>
+          <div class="inspiration-upload-row">
+            <button id="inspirationUploadBtn" class="btn secondary-btn inspiration-upload-btn" type="button">
+              上传灵感图 · 提取色卡
+            </button>
+            <input id="inspirationImageInput" type="file" accept="image/*" hidden />
+          </div>
+          <div id="inspirationImagePreview" class="inspiration-image-preview hidden">
+            <img id="inspirationPreviewImg" src="" alt="灵感图" />
+          </div>
+          <div id="inspirationColorResult" class="inspiration-color-result hidden">
+            <h3 class="section-title">提取的主色调</h3>
+            <div id="colorSwatches" class="color-swatches"></div>
+            <label class="inspiration-note-label">
+              <span class="form-label">备注（可选）</span>
+              <input id="inspirationNoteInput" class="form-input inspiration-note-input" type="text" placeholder="例如：秋冬大地色参考" />
+            </label>
+            <div class="inspiration-color-actions">
+              <button id="savePaletteBtn" class="btn primary-btn" type="button">保存灵感卡片</button>
+              <button id="cancelPaletteBtn" class="btn secondary-btn" type="button">取消</button>
+            </div>
+          </div>
+          <div id="savedPalettes" class="saved-palettes">
+            <h3 class="section-title">已保存的灵感</h3>
+            <p class="page-description">每张卡片包含灵感图、色卡与备注，方便搭配时参考。</p>
+            <div id="savedPalettesList" class="saved-palettes-list"></div>
+          </div>
+          <div class="inspiration-qa">
+            <h3 class="section-title">灵感智能问答</h3>
+            <p class="page-description">输入搭配、配色相关问题，获取简短建议。</p>
+            <div class="inspiration-qa-input-row">
+              <input id="inspirationQAInput" class="form-input inspiration-qa-input" type="text" placeholder="例如：这几种颜色怎么搭？" />
+              <button id="inspirationQASend" class="btn primary-btn inspiration-qa-send" type="button">发送</button>
+            </div>
+            <div id="inspirationQAReply" class="inspiration-qa-reply hidden"></div>
+          </div>
+        </section>
+
+        <!-- ========== 统计 ========== -->
+        <section id="page-stats" class="page" aria-label="统计">
+          <section class="stats-section">
+            <h2 class="section-title">衣橱资产与利用率</h2>
+            <canvas id="valueUtilChart" height="180"></canvas>
+          </section>
+
+          <section class="stats-section">
+            <h2 class="section-title">品类数量占比</h2>
+            <canvas id="categoryDonutChart" height="220"></canvas>
+          </section>
+
+          <section class="stats-section most-worn-section">
+            <h2 class="section-title">最常穿</h2>
+            <p class="page-description">按穿着次数统计，各品类中穿得最多的单品。</p>
+            <div class="most-worn-grid">
+              <div class="most-worn-block">
+                <h3 class="most-worn-label">上装</h3>
+                <div id="mostWornTop" class="most-worn-card-slot"></div>
+              </div>
+              <div class="most-worn-block">
+                <h3 class="most-worn-label">下装</h3>
+                <div id="mostWornBottom" class="most-worn-card-slot"></div>
+              </div>
+              <div class="most-worn-block">
+                <h3 class="most-worn-label">鞋履</h3>
+                <div id="mostWornShoes" class="most-worn-card-slot"></div>
+              </div>
+            </div>
+          </section>
+        </section>
+      </main>
+
+      <!-- 底部导航栏：五个核心模块 -->
+      <nav class="tab-bar" aria-label="主导航">
+        <button
+          class="tab-btn tab-btn--active"
+          data-target="page-wardrobe"
+          type="button"
+        >
+          <span class="tab-icon">
+            <svg viewBox="0 0 24 24">
+              <rect
+                x="4"
+                y="5"
+                width="16"
+                height="14"
+                rx="3"
+                fill="none"
+                stroke="#666"
+                stroke-width="1.6"
+              />
+              <path
+                d="M9 5V4.2C9 3.54 9.54 3 10.2 3h3.6C14.46 3 15 3.54 15 4.2V5"
+                fill="none"
+                stroke="#666"
+                stroke-width="1.6"
+                stroke-linecap="round"
+              />
+            </svg>
+          </span>
+          <span class="tab-label">衣橱</span>
+        </button>
+
+        <button class="tab-btn" data-target="page-matching" type="button">
+          <span class="tab-icon">
+            <svg viewBox="0 0 24 24">
+              <rect
+                x="4"
+                y="6"
+                width="7"
+                height="12"
+                rx="2"
+                fill="none"
+                stroke="#666"
+                stroke-width="1.6"
+              />
+              <rect
+                x="13"
+                y="6"
+                width="7"
+                height="12"
+                rx="2"
+                fill="none"
+                stroke="#666"
+                stroke-width="1.6"
+              />
+            </svg>
+          </span>
+          <span class="tab-label">搭配</span>
+        </button>
+
+        <button class="tab-btn" data-target="page-calendar" type="button">
+          <span class="tab-icon">
+            <svg viewBox="0 0 24 24">
+              <rect
+                x="3.5"
+                y="5"
+                width="17"
+                height="15"
+                rx="2"
+                fill="none"
+                stroke="#666"
+                stroke-width="1.6"
+              />
+              <line
+                x1="3.5"
+                y1="9"
+                x2="20.5"
+                y2="9"
+                stroke="#666"
+                stroke-width="1.6"
+              />
+              <line
+                x1="8"
+                y1="3"
+                x2="8"
+                y2="6"
+                stroke="#666"
+                stroke-width="1.6"
+                stroke-linecap="round"
+              />
+              <line
+                x1="16"
+                y1="3"
+                x2="16"
+                y2="6"
+                stroke="#666"
+                stroke-width="1.6"
+                stroke-linecap="round"
+              />
+            </svg>
+          </span>
+          <span class="tab-label">日历</span>
+        </button>
+
+        <button class="tab-btn" data-target="page-inspiration" type="button">
+          <span class="tab-icon">
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M12 4L14.5 9.5L20.5 10L16 13.5L17.5 19.5L12 16.5L6.5 19.5L8 13.5L3.5 10L9.5 9.5L12 4Z"
+                fill="none"
+                stroke="#666"
+                stroke-width="1.6"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </span>
+          <span class="tab-label">灵感</span>
+        </button>
+
+        <button class="tab-btn" data-target="page-stats" type="button">
+          <span class="tab-icon">
+            <svg viewBox="0 0 24 24">
+              <rect
+                x="4"
+                y="11"
+                width="4"
+                height="7"
+                rx="1"
+                fill="none"
+                stroke="#666"
+                stroke-width="1.6"
+              />
+              <rect
+                x="10"
+                y="8"
+                width="4"
+                height="10"
+                rx="1"
+                fill="none"
+                stroke="#666"
+                stroke-width="1.6"
+              />
+              <rect
+                x="16"
+                y="5"
+                width="4"
+                height="13"
+                rx="1"
+                fill="none"
+                stroke="#666"
+                stroke-width="1.6"
+              />
+            </svg>
+          </span>
+          <span class="tab-label">统计</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- 详情 Sheet：资产信息 + CPW 分析 + 今日穿着 -->
+    <div id="detailOverlay" class="detail-overlay hidden">
+      <div class="detail-sheet">
+        <div class="detail-handle" aria-hidden="true"></div>
+        <header class="detail-header">
+          <div>
+            <h2 id="detailBrand" class="detail-title">品牌</h2>
+            <p id="detailSubtitle" class="detail-subtitle">名称 · 尺码 · 颜色</p>
+          </div>
+          <button id="closeDetailBtn" class="icon-btn" type="button">×</button>
+        </header>
+        <div class="detail-body">
+          <div class="detail-image-wrapper">
+            <div class="detail-image-bg">
+              <img
+                id="detailImage"
+                class="detail-image"
+                src=""
+                alt="单品图片"
+              />
+            </div>
+          </div>
+          <div class="detail-meta">
+            <div class="meta-row">
+              <span class="meta-label">购入价格</span>
+              <span id="detailPrice" class="meta-value">¥0.00</span>
+            </div>
+            <div class="meta-row">
+              <span class="meta-label">购入日期</span>
+              <span id="detailPurchaseDate" class="meta-value">--</span>
+            </div>
+            <div class="meta-row">
+              <span class="meta-label">季节</span>
+              <span id="detailSeason" class="meta-value">全年</span>
+            </div>
+            <div class="meta-row">
+              <span class="meta-label">材质</span>
+              <span id="detailMaterial" class="meta-value">--</span>
+            </div>
+            <div class="meta-row">
+              <span class="meta-label">累计穿着</span>
+              <span id="detailWearCount" class="meta-value">0 次</span>
+            </div>
+            <div class="meta-row">
+              <span class="meta-label">单次成本 (CPW)</span>
+              <span id="detailCpw" class="meta-value meta-cpw">¥0.00/次</span>
+            </div>
+          </div>
+          <div class="detail-cpw-trend">
+            <p id="detailCpwTrendText" class="cpw-trend-text">
+              CPW 趋势分析将在这里展示。
+            </p>
+          </div>
+          <button id="wearTodayBtn" class="btn wear-btn" type="button">
+            今日穿着 (+1)
+          </button>
+          <div class="detail-actions">
+            <button id="editItemBtn" class="btn secondary-btn" type="button">
+              编辑
+            </button>
+            <button id="deleteItemBtn" class="btn danger-btn" type="button">
+              删除
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 添加/编辑单品表单 Sheet 模态框 -->
+    <div id="formOverlay" class="form-overlay hidden">
+      <div class="form-sheet">
+        <header class="form-header">
+          <h2 id="formTitle" class="form-title">添加单品</h2>
+        </header>
+        <form id="itemForm" class="item-form">
+          <div class="form-row">
+            <label class="form-label">
+              品牌
+              <input
+                id="brandInput"
+                class="form-input"
+                type="text"
+                placeholder="例如：Uniqlo"
+              />
+            </label>
+          </div>
+          <div class="form-row">
+            <label class="form-label">
+              名称 / 备注
+              <input
+                id="nameInput"
+                class="form-input"
+                type="text"
+                placeholder="例如：黄色格子毛衣"
+              />
+            </label>
+          </div>
+          <div class="form-row form-row--two">
+            <label class="form-label">
+              一级分类
+              <select id="primaryCategorySelect" class="form-input">
+                <option value="" disabled selected>选择一级分类</option>
+                <option value="top">上装</option>
+                <option value="bottom">下装</option>
+                <option value="shoes">鞋履</option>
+              </select>
+            </label>
+            <label class="form-label">
+              二级分类
+              <select id="secondaryCategorySelect" class="form-input">
+                <option value="" disabled selected>先选择一级分类</option>
+              </select>
+            </label>
+          </div>
+          <div class="form-row form-row--two">
+            <label class="form-label">
+              季节
+              <select id="seasonSelect" class="form-input">
+                <option value="all">全年</option>
+                <option value="spring">春季</option>
+                <option value="summer">夏季</option>
+                <option value="autumn">秋季</option>
+                <option value="winter">冬季</option>
+              </select>
+            </label>
+            <label class="form-label">
+              颜色
+              <input
+                id="colorInput"
+                class="form-input"
+                type="text"
+                placeholder="例如：黄 / 黑 / 白"
+              />
+            </label>
+          </div>
+          <div class="form-row form-row--two">
+            <label class="form-label">
+              价格 (¥)
+              <input
+                id="priceInput"
+                class="form-input"
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="例如：328"
+              />
+            </label>
+            <label class="form-label">
+              购入日期
+              <input id="purchaseDateInput" class="form-input" type="date" />
+            </label>
+          </div>
+          <div class="form-row form-row--two">
+            <label class="form-label">
+              初始穿着次数
+              <input
+                id="wearCountInput"
+                class="form-input"
+                type="number"
+                min="0"
+                step="1"
+                placeholder="默认 0 次"
+              />
+            </label>
+            <label class="form-label">
+              尺码
+              <input
+                id="sizeInput"
+                class="form-input"
+                type="text"
+                placeholder="例如：M / 38"
+              />
+            </label>
+          </div>
+          <div class="form-row">
+            <label class="form-label">
+              材质
+              <input
+                id="materialInput"
+                class="form-input"
+                type="text"
+                placeholder="例如：100% 棉"
+              />
+            </label>
+          </div>
+          <div class="form-row">
+            <span class="form-label">
+              📸 智能抠图上传
+              <!--
+                这个按钮是“智能抠图”的入口，本质上是帮用户触发隐藏的 <input type="file">。
+                后续在 JS 中，会在选择图片后展示一个遮罩+进度条，
+                文案为“AI 正在进行主体识别与抠图...”，持续 1.5 秒。
+              -->
+              <button
+                id="smartUploadBtn"
+                class="btn secondary-btn smart-upload-btn"
+                type="button"
+              >
+                选择图片（相册 / 相机）
+              </button>
+              <input
+                id="imageInput"
+                class="form-input file-input"
+                type="file"
+                accept="image/*"
+                capture="environment"
+                hidden
+              />
+            </span>
+          </div>
+          <div class="form-actions">
+            <button
+              id="cancelFormBtn"
+              class="btn secondary-btn"
+              type="button"
+            >
+              取消
+            </button>
+            <button class="btn primary-btn" type="submit">保存</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- 智能抠图：先扫描处理，再预览可编辑 -->
+    <div id="cutoutOverlay" class="cutout-overlay hidden">
+      <div class="cutout-card">
+        <!-- 状态一：处理中 -->
+        <div id="cutoutStateProcessing" class="cutout-state">
+          <h3 class="cutout-title">AI 像素提取中...</h3>
+          <div class="cutout-preview-wrapper">
+            <canvas id="cutoutCanvas" class="cutout-canvas"></canvas>
+            <div id="cutoutScanline" class="cutout-scanline" aria-hidden="true"></div>
+          </div>
+          <div class="cutout-bar-wrapper">
+            <div class="cutout-bar"></div>
+          </div>
+          <p class="cutout-desc">正在移除背景并保留主体，请稍候。</p>
+        </div>
+        <!-- 状态二：预览（可选用 / 重新抠图 / 裁剪编辑） -->
+        <div id="cutoutStatePreview" class="cutout-state cutout-state--hidden">
+          <h3 class="cutout-title">抠图预览</h3>
+          <div class="cutout-preview-wrapper cutout-preview-result">
+            <img id="cutoutPreviewImg" src="" alt="抠图结果" class="cutout-result-img" />
+          </div>
+          <p class="cutout-desc">满意则「使用此图」，不满意可重新抠图或裁剪编辑。</p>
+          <div class="cutout-actions">
+            <button id="cutoutUseBtn" class="btn primary-btn" type="button">使用此图</button>
+            <button id="cutoutRecropBtn" class="btn secondary-btn" type="button">重新抠图</button>
+            <button id="cutoutCropBtn" class="btn secondary-btn" type="button">裁剪编辑</button>
+          </div>
+        </div>
+        <!-- 状态三：裁剪编辑（拖拽选区） -->
+        <div id="cutoutStateCrop" class="cutout-state cutout-state--hidden">
+          <h3 class="cutout-title">裁剪编辑</h3>
+          <div class="cutout-crop-wrapper">
+            <canvas id="cutoutCropCanvas" class="cutout-crop-canvas"></canvas>
+          </div>
+          <div class="cutout-actions">
+            <button id="cutoutCropConfirmBtn" class="btn primary-btn" type="button">确认裁剪</button>
+            <button id="cutoutCropCancelBtn" class="btn secondary-btn" type="button">取消</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 日历日期点击后：穿搭选择器（底部 Sheet） -->
+    <div id="calendarPickerOverlay" class="form-overlay hidden">
+      <div class="form-sheet calendar-picker-sheet">
+        <header class="form-header">
+          <h2 class="form-title">选择今日穿搭</h2>
+          <span id="calendarPickerDate" class="form-subtitle"></span>
+        </header>
+        <div class="calendar-picker-body">
+          <h3 class="section-title">穿搭手册</h3>
+          <div id="calendarPickerOutfits" class="calendar-picker-list"></div>
+          <h3 class="section-title">衣橱单品</h3>
+          <div id="calendarPickerItems" class="calendar-picker-list"></div>
+        </div>
+        <footer class="form-footer">
+          <button id="calendarPickerConfirm" class="btn primary-btn" type="button">确认</button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- 创建搭配的选择弹层：勾选 1–4 件单品 + 填写场景 -->
+    <div id="outfitOverlay" class="form-overlay hidden">
+      <div class="form-sheet outfit-sheet">
+        <header class="form-header">
+          <h2 class="form-title">创建穿搭</h2>
+        </header>
+        <div class="outfit-body">
+          <p class="page-description">
+            从衣橱中勾选 1–4 件单品，系统会自动拼成一张搭配卡片。
+          </p>
+          <div id="outfitSelectList" class="outfit-select-list">
+            <!-- 单品选择列表，由 JS 渲染，包含 Checkbox + 缩略图 + 品牌 + CPW -->
+          </div>
+          <div class="form-row">
+            <label class="form-label">
+              穿搭场景
+              <input
+                id="outfitSceneInput"
+                class="form-input"
+                type="text"
+                placeholder="例如：工作 / 休闲 / 约会"
+              />
+            </label>
+          </div>
+          <div class="form-actions">
+            <button
+              id="cancelOutfitBtn"
+              class="btn secondary-btn"
+              type="button"
+            >
+              取消
+            </button>
+            <button id="saveOutfitBtn" class="btn primary-btn" type="button">
+              保存穿搭
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chart.js CDN（统计页图表） -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- 主逻辑脚本 -->
+    <script src="script.js"></script>
+  </body>
+</html>
+
